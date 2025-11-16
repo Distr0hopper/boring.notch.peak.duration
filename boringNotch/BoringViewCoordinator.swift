@@ -8,7 +8,7 @@
 import Combine
 import Defaults
 import SwiftUI
-import TheBoringWorkerNotifier
+//import TheBoringWorkerNotifier
 
 enum SneakContentType {
     case brightness
@@ -54,6 +54,9 @@ class BoringViewCoordinator: ObservableObject {
     private var sneakPeekDispatch: DispatchWorkItem?
     private var expandingViewDispatch: DispatchWorkItem?
 
+    // Read the sneak peek duration directly from Defaults (avoid @Default outside of Views)
+    private var sneakPeekDurationDefault: Double { Defaults[.sneakPeekDuration] }
+
     @AppStorage("firstLaunch") var firstLaunch: Bool = true
     @AppStorage("showWhatsNew") var showWhatsNew: Bool = true
     @AppStorage("musicLiveActivityEnabled") var musicLiveActivityEnabled: Bool = true
@@ -80,7 +83,7 @@ class BoringViewCoordinator: ObservableObject {
     
     @AppStorage("hudReplacement") var hudReplacement: Bool = true {
         didSet {
-            notifier.postNotification(name: notifier.toggleHudReplacementNotification.name, userInfo: nil)
+            notifier.postNotification(name: notifier.toggleHudReplacementNotification, userInfo: nil)
         }
     }
     
@@ -99,6 +102,9 @@ class BoringViewCoordinator: ObservableObject {
         selectedScreen = preferredScreen
         notifier = TheBoringWorkerNotifier()
     }
+
+    // Public accessor for the current sneak peek duration (reads the Defaults value)
+    var currentSneakPeekDuration: Double { sneakPeekDurationDefault }
 
     func setupWorkersNotificationObservers() {
             notifier.setupObserver(notification: notifier.micStatusNotification, handler: initialMicStatus)
@@ -128,7 +134,17 @@ class BoringViewCoordinator: ObservableObject {
 
             print("Decoded: \(decodedData), Parsed value: \(value)")
 
-            toggleSneakPeek(status: decodedData.show, type: contentType, value: value, icon: icon)
+            // Read the up-to-date Default on the main actor and use that value when toggling
+            Task { @MainActor in
+                let duration = self.sneakPeekDurationDefault
+                self.toggleSneakPeek(
+                    status: decodedData.show,
+                    type: contentType,
+                    duration: duration,
+                    value: value,
+                    icon: icon
+                )
+            }
 
         } else {
             print("Failed to decode JSON data")
@@ -173,7 +189,8 @@ class BoringViewCoordinator: ObservableObject {
             await MainActor.run {
                 withAnimation {
                     self.toggleSneakPeek(status: false, type: .music)
-                    self.sneakPeekDuration = 1.5
+                    // restore the duration from the coordinator's @Default-backed property
+                    self.sneakPeekDuration = self.sneakPeekDurationDefault
                 }
             }
         }
@@ -228,7 +245,7 @@ class BoringViewCoordinator: ObservableObject {
     }
     
     func toggleMic() {
-        notifier.postNotification(name: notifier.toggleMicNotification.name, userInfo: nil)
+        notifier.postNotification(name: notifier.toggleMicNotification, userInfo: nil)
     }
     
     func showEmpty() {

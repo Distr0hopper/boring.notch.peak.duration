@@ -473,6 +473,7 @@ struct Media: View {
     @Default(.hideNotchOption) var hideNotchOption
     @Default(.enableSneakPeek) private var enableSneakPeek
     @Default(.sneakPeekStyles) var sneakPeekStyles
+    @Default(.sneakPeekDuration) var sneakPeekDuration
 
     var body: some View {
         Form {
@@ -532,6 +533,21 @@ struct Media: View {
                         Text(style.rawValue).tag(style)
                     }
                 }.disabled(!enableSneakPeek)
+                // Sneak Peak Duration Slider
+                HStack {
+                    Stepper(value: $sneakPeekDuration, in: 1.5...10.0, step: 0.5) {
+                        HStack {
+                            Text("Sneak Peek Duration")
+                            Spacer()
+                            Text("\(sneakPeekDuration, specifier: "%.1f") seconds")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .onChange(of: sneakPeekDuration) { newValue in
+                        Defaults[.sneakPeekDuration] = newValue
+                    }
+                }
+                .disabled(!enableSneakPeek)
                 HStack {
                     Stepper(value: $waitInterval, in: 0...10, step: 1) {
                         HStack {

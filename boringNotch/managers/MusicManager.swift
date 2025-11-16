@@ -342,7 +342,10 @@ class MusicManager: ObservableObject {
     private func updateSneakPeek() {
         if isPlaying && Defaults[.enableSneakPeek] {
             if Defaults[.sneakPeekStyles] == .standard {
-                coordinator.toggleSneakPeek(status: true, type: .music)
+                Task { @MainActor in
+                    let duration = BoringViewCoordinator.shared.currentSneakPeekDuration
+                    coordinator.toggleSneakPeek(status: true, type: .music, duration: duration)
+                }
             } else {
                 coordinator.toggleExpandingView(status: true, type: .music)
             }

@@ -15,7 +15,10 @@ import SwiftUI
 @main
 struct DynamicNotchApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
-    @Default(.menubarIcon) var showMenuBarIcon
+    // Read/write menubar icon preference via Defaults directly (avoid @Default wrapper outside Views)
+    var showMenuBarIconBinding: Binding<Bool> {
+        Binding(get: { Defaults[.menubarIcon] }, set: { Defaults[.menubarIcon] = $0 })
+    }
     @Environment(\.openWindow) var openWindow
 
     let updaterController: SPUStandardUpdaterController
@@ -29,7 +32,7 @@ struct DynamicNotchApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra("boring.notch", systemImage: "sparkle", isInserted: $showMenuBarIcon) {
+        MenuBarExtra("boring.notch", systemImage: "sparkle", isInserted: showMenuBarIconBinding) {
             Button("Settings") {
                 SettingsWindowController.shared.showWindow()
             }
@@ -177,8 +180,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             forName: Notification.Name.automaticallySwitchDisplayChanged, object: nil, queue: nil
         ) { [weak self] _ in
             guard let self = self, let window = self.window else { return }
-            window.alphaValue =
-                self.coordinator.selectedScreen == self.coordinator.preferredScreen ? 1 : 0
+            Task { @MainActor in
+                window.alphaValue =
+                    self.coordinator.selectedScreen == self.coordinator.preferredScreen ? 1 : 0
+            }
         }
 
         NotificationCenter.default.addObserver(
@@ -207,11 +212,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
         KeyboardShortcuts.onKeyDown(for: .toggleSneakPeek) { [weak self] in
             guard let self = self else { return }
-            self.coordinator.toggleSneakPeek(
-                status: !self.coordinator.sneakPeek.show,
-                type: .music,
-                duration: 3.0
-            )
+            Task { @MainActor in
+                let duration = BoringViewCoordinator.shared.currentSneakPeekDuration
+                self.coordinator.toggleSneakPeek(
+                    status: !self.coordinator.sneakPeek.show,
+                    type: .music,
+                    duration: duration
+                )
+            }
         }
 
         KeyboardShortcuts.onKeyDown(for: .toggleNotchOpen) { [weak self] in
